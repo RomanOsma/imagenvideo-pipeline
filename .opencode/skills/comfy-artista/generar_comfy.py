@@ -32,6 +32,15 @@ def ejecutar_comando(cmd):
         pass
 
 
+def verificar_comfy_activo():
+    try:
+        urllib.request.urlopen(f"{COMFY_URL}/system_stats", timeout=5)
+    except Exception as e:
+        raise RuntimeError(
+            f"ComfyUI no responde en {COMFY_URL}. Abre ComfyUI Desktop antes de ejecutar este script. Detalle: {e}"
+        )
+
+
 def liberar_vram():
     print("[1/4] Liberando VRAM (descargando LM Studio y deteniendo Strata)...")
     ejecutar_comando("lms unload --all")
@@ -72,7 +81,8 @@ def rearrancar_strata():
     for _ in range(30):
         time.sleep(2)
         try:
-            urllib.request.urlopen("http://127.0.0", timeout=2)
+            # FIX: antes era "http://127.0.0" (URL truncada, siempre fallaba y quemaba 60s)
+            urllib.request.urlopen("http://127.0.0.1:8080", timeout=2)
             time.sleep(8)
             print("[OK] Strata listo y respondiendo en el puerto 8080.")
             break
@@ -151,12 +161,19 @@ def inyectar_prompt_en_flujo(workflow, prompt_en, imagen_entrada=None):
     return workflow
 
 
-def esperar_y_recuperar_archivo(prompt_id, ruta_salida):
-    print("[3/4] Generando en ComfyUI (esperando renderizado en RX 7800 XT)...")
+def esperar_y_recuperar_archivo(prompt_id, ruta_salida, timeout_seg):
+    print(f"[3/4] Generando en ComfyUI (esperando renderizado en RX 7800 XT, timeout={timeout_seg}s)...")
+    inicio = time.time()
+    fallos_red = 0
+
     while True:
+        if time.time() - inicio > timeout_seg:
+            raise TimeoutError(f"Se supero el tiempo limite de {timeout_seg}s esperando a ComfyUI.")
+
         time.sleep(3)
         try:
             res = urllib.request.urlopen(f"{COMFY_URL}/history/{prompt_id}", timeout=10)
+            fallos_red = 0
             history = json.loads(res.read().decode("utf-8"))
             if prompt_id in history:
                 outputs = history[prompt_id].get("outputs", {})
@@ -173,8 +190,10 @@ def esperar_y_recuperar_archivo(prompt_id, ruta_salida):
                                 print(f"[OK] Archivo guardado en: {ruta_salida}")
                                 return True
                 raise RuntimeError(f"ComfyUI termino el trabajo pero no se encontro el archivo en {COMFY_OUTPUT_DIR}.")
-        except urllib.error.URLError:
-            pass
+        except urllib.error.URLError as e:
+            fallos_red += 1
+            if fallos_red >= 10:
+                raise RuntimeError(f"ComfyUI dejo de responder durante la generacion ({e}).")
 
 
 def main():
@@ -185,58 +204,55 @@ def main():
     parser.add_argument("--imagen", default=None, help="Ruta de imagen de entrada (para modo video)")
     parser.add_argument("--salida", required=True, help="Ruta donde guardar el resultado")
     parser.add_argument("--no-rearrancar-strata", action="store_true", help="No volver a arrancar Strata al terminar")
-    parser.add_argument("--timeout", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--timeout", type=int, default=None, help="Tiempo maximo de espera en segundos")
     args = parser.parse_args()
 
-    if args.flujo:
-        nombre_flujo = args.flujo
-    else:
-        nombre_flujo = "flux_api.json" if args.modo == "imagen" else "video_api.json"
+    timeout_efectivo = args.timeout if args.timeout else (300 if args.modo == "imagen" else 2400)
+    nombre_flujo = args.flujo if args.flujo else ("flux_api.json" if args.modo == "imagen" else "video_api.json")
 
     archivo_flujo = os.path.join(FLUJOS_DIR, nombre_flujo)
     if not os.path.exists(archivo_flujo):
-        raise FileNotFoundError(
-            f"No se encontro {archivo_flujo}. Verifica que este dentro de la carpeta 'flujos/'."
-        )
+        raise FileNotFoundError(f"No se encontro {archivo_flujo}. Verifica que este dentro de la carpeta 'flujos/'.")
 
+    if args.imagen and not os.path.exists(args.imagen):
+        raise FileNotFoundError(f"No existe la imagen de entrada: {args.imagen}")
+
+    # 1. Validar que ComfyUI esta encendido ANTES de tocar la VRAM de Strata
+    verificar_comfy_activo()
+
+    # 2. Liberar VRAM y asegurar rearranque en finally pase lo que pase
     liberar_vram()
-
-    nombre_img_comfy = None
-    if args.imagen:
-        if not os.path.exists(args.imagen):
-            raise FileNotFoundError(f"No existe la imagen de entrada: {args.imagen}")
-        os.makedirs(COMFY_INPUT_DIR, exist_ok=True)
-        nombre_img_comfy = os.path.basename(args.imagen)
-        shutil.copy2(args.imagen, os.path.join(COMFY_INPUT_DIR, nombre_img_comfy))
-
-    with open(archivo_flujo, "r", encoding="utf-8") as f:
-        workflow = json.load(f)
-
-    workflow = inyectar_prompt_en_flujo(workflow, args.prompt, nombre_img_comfy)
-
-    print(f"[2/4] Enviando tarea ({args.modo} -> {nombre_flujo}) a ComfyUI...")
-    payload = json.dumps({"prompt": workflow}).encode("utf-8")
-    req = urllib.request.Request(
-        f"{COMFY_URL}/prompt",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST"
-    )
     try:
+        nombre_img_comfy = None
+        if args.imagen:
+            os.makedirs(COMFY_INPUT_DIR, exist_ok=True)
+            nombre_img_comfy = os.path.basename(args.imagen)
+            shutil.copy2(args.imagen, os.path.join(COMFY_INPUT_DIR, nombre_img_comfy))
+
+        with open(archivo_flujo, "r", encoding="utf-8") as f:
+            workflow = json.load(f)
+
+        workflow = inyectar_prompt_en_flujo(workflow, args.prompt, nombre_img_comfy)
+
+        print(f"[2/4] Enviando tarea ({args.modo} -> {nombre_flujo}) a ComfyUI...")
+        payload = json.dumps({"prompt": workflow}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{COMFY_URL}/prompt",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
         res = urllib.request.urlopen(req, timeout=15)
         prompt_id = json.loads(res.read().decode("utf-8"))["prompt_id"]
-    except Exception as e:
-        raise RuntimeError(f"No se pudo conectar con ComfyUI en {COMFY_URL}. Asegurate de tener ComfyUI abierto. Error: {e}")
 
-    try:
-        esperar_y_recuperar_archivo(prompt_id, args.salida)
-        vaciar_cache_comfy()
-        if not args.no_rearrancar_strata:
-            rearrancar_strata()
+        esperar_y_recuperar_archivo(prompt_id, args.salida, timeout_efectivo)
     except Exception as e:
-        vaciar_cache_comfy()
         print(f"[ERROR en ComfyUI]: {e}")
         raise
+    finally:
+        # FIX: el finally estaba vacio (error de sintaxis); Strata se recupera pase lo que pase
+        if not args.no_rearrancar_strata:
+            rearrancar_strata()
 
 
 if __name__ == "__main__":
