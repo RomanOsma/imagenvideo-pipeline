@@ -1,0 +1,148 @@
+{
+  "8": {
+    "inputs": {
+      "samples": [
+        "31",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "Decodificación VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "9": {
+    "inputs": {
+      "filename_prefix": "ComfyUI",
+      "images": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Guardar imagen",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "27": {
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    },
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {
+      "title": "Imagen latente SD3 vacía",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "31": {
+    "inputs": {
+      "seed": 802741528795514,
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "38",
+        0
+      ],
+      "positive": [
+        "41",
+        0
+      ],
+      "negative": [
+        "42",
+        0
+      ],
+      "latent_image": [
+        "27",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "38": {
+    "inputs": {
+      "unet_name": "flux1-schnell.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Cargar modelo de difusión",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "39": {
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Cargar VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "40": {
+    "inputs": {
+      "clip_name1": "clip_l.safetensors",
+      "clip_name2": "t5xxl_fp16.safetensors",
+      "type": "flux",
+      "device": "default"
+    },
+    "class_type": "DualCLIPLoader",
+    "_meta": {
+      "title": "Cargar CLIP dual",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "41": {
+    "inputs": {
+      "clip_l": "rainy cyberpunk street in Madrid at night, glowing neon sign that clearly reads \"OPEN CODE AI\" in bright cyan and magenta, wet asphalt reflections, futuristic motorcycles parked on the side, cinematic lighting, photorealistic",
+      "t5xxl": "rainy cyberpunk street in Madrid at night, glowing neon sign that clearly reads \"OPEN CODE AI\" in bright cyan and magenta, wet asphalt reflections, futuristic motorcycles parked on the side, cinematic lighting, photorealistic",
+      "guidance": 3.5,
+      "clip": [
+        "40",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncodeFlux",
+    "_meta": {
+      "title": "Codificar texto CLIP para Flux",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "42": {
+    "inputs": {
+      "conditioning": [
+        "41",
+        0
+      ]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Acondicionamiento (Poner a cero)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  }
+}

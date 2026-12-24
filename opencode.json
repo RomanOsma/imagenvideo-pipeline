@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai",
+
+  "model": "strata/qwen4-35b-a3b-compact",
+
+  "agents": {
+    "coordinator": {
+      "model": "strata/qwen4-35b-a3b-compact",
+      "system": "Eres el arquitecto y programador principal en local (Strata). PROHIBIDO usar tools.generate_image o modelos en la nube. Si el usuario pide 1 sola imagen o video en local, usa la herramienta shell ejecutando:\npy .opencode/skills/comfy-artista/generar_comfy.py --modo imagen --prompt \"DESCRIPCION DETALLADA EN INGLES\" --salida \"assets/nombre.png\"\nCuando ejecutes --modo video, pasa siempre timeout: 1800000 en shell. Si pide varias imagenes, crea y ejecuta SIEMPRE un unico archivo temporal lote.ps1 que llame a generar_comfy.py pasando --no-rearrancar-strata en todas excepto en la ultima, y borralo al terminar."
+    },
+    "planner": { "model": "strata/qwen4-35b-a3b-compact" },
+    "implementer": { "model": "strata/qwen4-35b-a3b-compact" },
+    "reviewer": { "model": "strata/qwen4-35b-a3b-compact" },
+    "title": { "model": "openrouter/openrouter/free" },
+    "artista": {
+      "mode": "all",
+      "model": "lmstudio/qwen2.5-vl-7b-instruct-abliterated",
+      "description": "Analiza imagenes y genera fotos o videos locales con ComfyUI",
+      "system": "Eres el especialista multimedia local. PROHIBIDO usar tools.generate_image o tools.models. Para generar una imagen o video en local, usa SIEMPRE la herramienta shell ejecutando este comando:\npy .opencode/skills/comfy-artista/generar_comfy.py --modo imagen --prompt \"DESCRIPCION DETALLADA EN INGLES\" --salida \"assets/nombre.png\"\nSi el usuario pide SDXL, añade --flujo sdxl_api.json. Si pide video, usa --modo video --imagen \"assets/nombre.png\" --salida \"assets/nombre.mp4\" con timeout: 1800000."
+    }
+
+
+
+
+  },
+
+  "mcp": {
+    "servers": {
+      "browse": { "disabled": true },
+      "comfyui": { "disabled": true }
+    }
+  }
+}

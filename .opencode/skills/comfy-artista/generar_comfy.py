@@ -1,0 +1,243 @@
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import time
+import urllib.request
+import urllib.error
+
+COMFY_URL = "http://127.0.0.1:8188"
+COMFY_SHARED_DIR = os.path.join(
+    os.environ.get("LOCALAPPDATA", os.path.expanduser(r"~\AppData\Local")),
+    "Comfy-Desktop",
+    "ComfyUI-Shared"
+)
+COMFY_INPUT_DIR = os.path.join(COMFY_SHARED_DIR, "input")
+COMFY_OUTPUT_DIR = os.path.join(COMFY_SHARED_DIR, "output")
+FLUJOS_DIR = os.path.join(os.getcwd(), "flujos")
+
+
+def ejecutar_comando(cmd):
+    try:
+        subprocess.run(
+            cmd,
+            shell=True,
+            check=False,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        pass
+
+
+def liberar_vram():
+    print("[1/4] Liberando VRAM (descargando LM Studio y deteniendo Strata)...")
+    ejecutar_comando("lms unload --all")
+    ejecutar_comando("strata launch --stop")
+    time.sleep(2)
+
+
+def vaciar_cache_comfy():
+    try:
+        req = urllib.request.Request(
+            f"{COMFY_URL}/free",
+            data=json.dumps({"unload_models": True, "free_memory": True}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        urllib.request.urlopen(req, timeout=5)
+    except Exception:
+        pass
+
+
+def rearrancar_strata():
+    print("[4/4] Limpiando VRAM residual y rearrancando Strata (64K)...")
+    ejecutar_comando("lms unload --all")
+    vaciar_cache_comfy()
+    time.sleep(2)
+    cmd = (
+        "strata launch --model compact --family qwen4-35b-a3b "
+        "--context 64k --access local --port 8080 --restart"
+    )
+    subprocess.Popen(
+        cmd,
+        shell=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL
+    )
+    print("Esperando a que Strata termine de cargar en VRAM...")
+    for _ in range(30):
+        time.sleep(2)
+        try:
+            urllib.request.urlopen("http://127.0.0", timeout=2)
+            time.sleep(8)
+            print("[OK] Strata listo y respondiendo en el puerto 8080.")
+            break
+        except Exception:
+            pass
+    subprocess.Popen(
+        "cmd /c timeout /t 10 /nobreak >nul && lms unload --all",
+        shell=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL
+    )
+
+
+def encontrar_nodos_positivos(workflow):
+    positivos = set()
+    negativos = set()
+
+    for _, node_data in workflow.items():
+        inputs = node_data.get("inputs", {})
+        if "positive" in inputs and isinstance(inputs["positive"], list) and len(inputs["positive"]) > 0:
+            positivos.add(str(inputs["positive"][0]))
+        if "negative" in inputs and isinstance(inputs["negative"], list) and len(inputs["negative"]) > 0:
+            negativos.add(str(inputs["negative"][0]))
+
+    visitados = set()
+    cola = list(positivos)
+    while cola:
+        nid = cola.pop(0)
+        if nid in visitados or nid not in workflow:
+            continue
+        visitados.add(nid)
+        inputs = workflow[nid].get("inputs", {})
+        for key in ("conditioning", "guiding"):
+            if key in inputs and isinstance(inputs[key], list) and len(inputs[key]) > 0:
+                origen_id = str(inputs[key][0])
+                positivos.add(origen_id)
+                cola.append(origen_id)
+
+    return positivos, negativos
+
+
+def inyectar_prompt_en_flujo(workflow, prompt_en, imagen_entrada=None):
+    positivos, negativos = encontrar_nodos_positivos(workflow)
+
+    for node_id, node_data in workflow.items():
+        inputs = node_data.get("inputs", {})
+        class_type = node_data.get("class_type", "")
+
+        if "CLIPTextEncode" in class_type or "TextEncode" in class_type:
+            es_positivo = (node_id in positivos) if positivos else (node_id not in negativos)
+            if es_positivo:
+                if "text" in inputs and isinstance(inputs["text"], str):
+                    inputs["text"] = prompt_en
+                if "clip_l" in inputs and isinstance(inputs["clip_l"], str):
+                    inputs["clip_l"] = prompt_en
+                if "t5xxl" in inputs and isinstance(inputs["t5xxl"], str):
+                    inputs["t5xxl"] = prompt_en
+
+        if "PrimitiveString" in class_type:
+            if "value" in inputs and isinstance(inputs["value"], str):
+                inputs["value"] = prompt_en
+
+        if "prompt" in inputs and isinstance(inputs["prompt"], str):
+            inputs["prompt"] = prompt_en
+
+        if "seed" in inputs and isinstance(inputs["seed"], int):
+            inputs["seed"] = int(time.time() * 1000) % 2147483647
+        if "noise_seed" in inputs and isinstance(inputs["noise_seed"], int):
+            if inputs["noise_seed"] != 0:
+                inputs["noise_seed"] = int(time.time() * 1000) % 2147483647
+
+        if imagen_entrada and class_type == "LoadImage" and "image" in inputs:
+            inputs["image"] = imagen_entrada
+
+    return workflow
+
+
+def esperar_y_recuperar_archivo(prompt_id, ruta_salida):
+    print("[3/4] Generando en ComfyUI (esperando renderizado en RX 7800 XT)...")
+    while True:
+        time.sleep(3)
+        try:
+            res = urllib.request.urlopen(f"{COMFY_URL}/history/{prompt_id}", timeout=10)
+            history = json.loads(res.read().decode("utf-8"))
+            if prompt_id in history:
+                outputs = history[prompt_id].get("outputs", {})
+                for _, node_out in outputs.items():
+                    for key in ("images", "gifs", "videos"):
+                        if key in node_out and len(node_out[key]) > 0:
+                            file_info = node_out[key][0]
+                            filename = file_info["filename"]
+                            subfolder = file_info.get("subfolder", "")
+                            origen = os.path.join(COMFY_OUTPUT_DIR, subfolder, filename)
+                            if os.path.exists(origen):
+                                os.makedirs(os.path.dirname(os.path.abspath(ruta_salida)), exist_ok=True)
+                                shutil.copy2(origen, ruta_salida)
+                                print(f"[OK] Archivo guardado en: {ruta_salida}")
+                                return True
+                raise RuntimeError(f"ComfyUI termino el trabajo pero no se encontro el archivo en {COMFY_OUTPUT_DIR}.")
+        except urllib.error.URLError:
+            pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Orquestador automatico de VRAM entre Strata, LM Studio y ComfyUI")
+    parser.add_argument("--modo", choices=["imagen", "video"], default="imagen", help="Tipo de generacion")
+    parser.add_argument("--flujo", default=None, help="Nombre exacto del JSON en flujos/ (ej. sdxl_api.json)")
+    parser.add_argument("--prompt", required=True, help="Prompt detallado en ingles")
+    parser.add_argument("--imagen", default=None, help="Ruta de imagen de entrada (para modo video)")
+    parser.add_argument("--salida", required=True, help="Ruta donde guardar el resultado")
+    parser.add_argument("--no-rearrancar-strata", action="store_true", help="No volver a arrancar Strata al terminar")
+    parser.add_argument("--timeout", default=None, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+
+    if args.flujo:
+        nombre_flujo = args.flujo
+    else:
+        nombre_flujo = "flux_api.json" if args.modo == "imagen" else "video_api.json"
+
+    archivo_flujo = os.path.join(FLUJOS_DIR, nombre_flujo)
+    if not os.path.exists(archivo_flujo):
+        raise FileNotFoundError(
+            f"No se encontro {archivo_flujo}. Verifica que este dentro de la carpeta 'flujos/'."
+        )
+
+    liberar_vram()
+
+    nombre_img_comfy = None
+    if args.imagen:
+        if not os.path.exists(args.imagen):
+            raise FileNotFoundError(f"No existe la imagen de entrada: {args.imagen}")
+        os.makedirs(COMFY_INPUT_DIR, exist_ok=True)
+        nombre_img_comfy = os.path.basename(args.imagen)
+        shutil.copy2(args.imagen, os.path.join(COMFY_INPUT_DIR, nombre_img_comfy))
+
+    with open(archivo_flujo, "r", encoding="utf-8") as f:
+        workflow = json.load(f)
+
+    workflow = inyectar_prompt_en_flujo(workflow, args.prompt, nombre_img_comfy)
+
+    print(f"[2/4] Enviando tarea ({args.modo} -> {nombre_flujo}) a ComfyUI...")
+    payload = json.dumps({"prompt": workflow}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{COMFY_URL}/prompt",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        res = urllib.request.urlopen(req, timeout=15)
+        prompt_id = json.loads(res.read().decode("utf-8"))["prompt_id"]
+    except Exception as e:
+        raise RuntimeError(f"No se pudo conectar con ComfyUI en {COMFY_URL}. Asegurate de tener ComfyUI abierto. Error: {e}")
+
+    try:
+        esperar_y_recuperar_archivo(prompt_id, args.salida)
+        vaciar_cache_comfy()
+        if not args.no_rearrancar_strata:
+            rearrancar_strata()
+    except Exception as e:
+        vaciar_cache_comfy()
+        print(f"[ERROR en ComfyUI]: {e}")
+        raise
+
+
+if __name__ == "__main__":
+    main()
