@@ -22,10 +22,29 @@ Ubicado en `.opencode/skills/comfy-artista/generar_comfy.py`. Gestiona automáti
 1. **Liberación previa:** Descarga LM Studio (`lms unload --all`) y detiene Strata (`strata launch --stop`) para dejar los 16 GB de VRAM limpios.
 2. **Inyección y envío:** Lee el flujo JSON correspondiente de `flujos/`, inyecta el prompt en inglés (soportando nodos `CLIPTextEncode`, `TextEncode` y `PrimitiveString`), genera semilla aleatoria y lo envía a la API de ComfyUI.
 3. **Recuperación:** Espera el renderizado, copia el resultado desde `ComfyUI-Shared\output` a la ruta indicada en `D:\proyectos\ImagenVideo\assets\`.
-4. **Restauración:** Vacía la caché de ComfyUI (`/free`), rearranca Strata en 64K en segundo plano (`CREATE_NO_WINDOW`), espera a que el puerto `8080` esté activo y programa una limpieza retardada de LM Studio a los 10 segundos.
+4. **Restauración:** Vacía la caché de ComfyUI (`/free`), espera 5 segundos a que el driver de AMD libere la VRAM, rearranca Strata en 64K en segundo plano (`CREATE_NO_WINDOW`), espera a que el puerto `8080` esté activo y programa una limpieza retardada de LM Studio a los 10 segundos.
 
 ## 4. Comandos y Reglas Operativas en OpenCode
 - **PROHIBIDO** usar herramientas en la nube como `tools.generate_image` o `tools.generate_video`. Todo se ejecuta en local mediante la herramienta `shell` llamando a `py .opencode/skills/comfy-artista/generar_comfy.py`.
 - **Atajo directo:** El comando `/comfy-artista` (definido en `.opencode/commands/comfy-artista.md`) enruta directamente al agente `Artista` y traduce la petición al inglés antes de lanzar el script.
 - **Lotes múltiples (`.ps1`):** Cuando se piden varias imágenes o vídeos seguidos en un script PowerShell, se debe pasar el flag `--no-rearrancar-strata` en todas las llamadas excepto en la última, para no reiniciar Strata entre medias.
 - **Modo Vídeo:** Nunca mezclar `--flujo sdxl_api.json` cuando se usa `--modo video` (en modo vídeo debe usar siempre `video_api.json` por defecto).
+
+## 5. Robustez de Jobs Largos y Maratón Nocturno
+- **Kill externo:** el timeout del shell de OpenCode puede matar a `generar_comfy.py` a mitad de un vídeo (exit 143): ni el `finally` ni el `atexit` se ejecutan y Strata queda detenido. Defensas en el script (24-dic-2026):
+  - Salida sin buffer (`sys.stdout.reconfigure(line_buffering=True)`): el log queda completo y legible aunque maten el proceso.
+  - Watchdog de señales `SIGTERM`/`SIGINT` (`_manejar_senal`): si el SO las entrega como evento de consola, rearranca Strata antes de morir (best-effort; un `TerminateProcess` puro no es interceptable desde dentro del proceso).
+  - **No usar `cmd /c start /b`** para lanzar Strata: el patrón correcto es `subprocess.Popen(..., CREATE_NO_WINDOW)`. El problema real era que el script moría en el paso `[3/4]`, así que la función `[4/4]` (`rearrancar_strata`) nunca se ejecutaba, de igual modo que se lance Strata dentro de ella.
+- **Maratón nocturno (`maraton_nocturno.ps1` + `maraton.bat`, en la raíz del proyecto):** para lotes largos (vídeos LTX-2 de 25-40 min cada uno) usar SIEMPRE una ventana desatada de Windows, fuera del timeout de OpenCode:
+  - Lista de jobs en el bloque `$tareas` del `.ps1`: una línea por tarea con `@{ modo; prompt; salida; imagen }`. Los prompts van en inglés con continuidad fija de personajes/estilo mediante las variables `$HERO`, `$RIVAL` y `$ESTILO` (concatenación `"texto" + $ESTILO`). El script se auto-localiza a la raíz (`generar_comfy.py` resuelve `flujos/` y `assets/` relativas al CWD).
+  - Log con timestamps en `logs\maraton_<fecha>.log` (gitignoreado); entre tareas usa `--no-rearrancar-strata` (regla de la sección 4); al final verifica y repara Strata (puerto 8080) y libera la VRAM de ComfyUI.
+  - Pre-check de ComfyUI (puerto 8188) antes de tocar la VRAM y antes de cada tarea; si ComfyUI cae a mitad del maratón se abortan las tareas restantes y se pasa al resumen final. Si falta la imagen de entrada de un vídeo, se marca `[SKIP]` y continua.
+  - El `.ps1` es ASCII puro (PS 5.1 lo lee como ANSI/cp1252): sin tildes, sin guiones largos `—`, y sin usar `$args` (variable automática; se usa `$pyArgs`).
+- **Recuperación de vídeos huérfanos:** si un job se mató a mitad, comprobar `%LOCALAPPDATA%\Comfy-Desktop\ComfyUI-Shared\output\` (subcarpeta `video\`): ComfyUI a veces termina el render aunque el cliente muera; copiar el `.mp4` a `assets\` antes de regenerar.
+
+## 6. Regla de Ejecución Autónoma (Vídeos y Lotes Largos)
+- **Ejecución directa:** cuando el usuario pida generar uno o varios vídeos (`--modo video`) o un lote largo de imágenes/vídeos (maratón), el agente NO debe pedirle que haga doble clic manualmente: rellena el bloque `$tareas` en `maraton_nocturno.ps1` y lo ejecuta DIRECTAMENTE en una ventana independiente de Windows mediante `Start-Process`, para que el timeout del shell de OpenCode no interrumpa el renderizado.
+- **Comando estándar (con el CWD en la raíz del proyecto):**
+  `Start-Process cmd.exe -ArgumentList '/c', 'timeout /t 30 /nobreak & maraton.bat'`
+  El retardo de 30 s es OBLIGATORIO: el primer job del maratón detiene Strata, que es el backend de inferencia del propio agente, y sin retardo la respuesta final del agente se cortaría a mitad. `Start-Process` devuelve el control de inmediato y el maratón sigue vivo en su ventana propia (el `.bat` termina con `pause`, así que la ventana queda abierta con el log visible).
+- **Requisitos previos:** ComfyUI Desktop abierto y respondiendo en el puerto 8188 (el script lo verifica y aborta si no). Tras lanzar, el agente avisa al usuario con la ruta del log (`logs\maraton_*.log`), el número de tareas y la duración estimada; durante el maratón Strata queda detenido (regla de oro de VRAM) y el agente no puede responder hasta que el maratón termine o se repare manualmente.

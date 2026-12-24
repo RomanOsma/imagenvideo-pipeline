@@ -2,10 +2,17 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import time
 import urllib.request
 import urllib.error
+
+# FIX: salida con buffer de lineas. Si el proceso muere desde fuera (timeout de
+# OpenCode matando la espera de un video de 30 min), el log queda completo y
+# legible en vez del "(no output)" por buffer sin flush del test de ayer.
+sys.stdout.reconfigure(line_buffering=True)
 
 COMFY_URL = "http://127.0.0.1:8188"
 COMFY_SHARED_DIR = os.path.join(
@@ -65,7 +72,9 @@ def rearrancar_strata():
     print("[4/4] Limpiando VRAM residual y rearrancando Strata (64K)...")
     ejecutar_comando("lms unload --all")
     vaciar_cache_comfy()
-    time.sleep(2)
+    # Respiro para que el driver de AMD libere la VRAM de ComfyUI (~5 GB con
+    # LTX-2 en video) antes de que Strata intente cargar su modelo de 64K.
+    time.sleep(5)
     cmd = (
         "strata launch --model compact --family qwen4-35b-a3b "
         "--context 64k --access local --port 8080 --restart"
@@ -95,6 +104,26 @@ def rearrancar_strata():
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
+
+
+def _manejar_senal(signum, frame):
+    """Ultima linea de defensa contra un kill externo (p. ej. un timeout que
+    asesina al proceso padre): Strata quedaria detenido y ComfyUI con la VRAM
+    ocupada. Si el SO entrega la senal como evento de consola, rearrancamos
+    Strata antes de morir. Si el kill es un TerminateProcess puro, ningun
+    codigo dentro del proceso puede ejecutarse; para ese caso la garantia es
+    lanzar los jobs largos en una ventana desatada (ver maraton_nocturno.ps1)."""
+    print("[CRITICO] Senal de terminacion recibida; rearrancando Strata antes de salir...")
+    try:
+        rearrancar_strata()
+    except Exception as e:
+        print(f"[CRITICO] No se pudo rearrancar Strata: {e}")
+    os._exit(1)
+
+
+# Watchdog best-effort: inofensivo si el SO no entrega estas senales
+signal.signal(signal.SIGTERM, _manejar_senal)
+signal.signal(signal.SIGINT, _manejar_senal)
 
 
 def encontrar_nodos_positivos(workflow):

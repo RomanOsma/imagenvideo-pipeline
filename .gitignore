@@ -4,3 +4,6 @@ assets/
 # Cache de Python (generada por pruebas/imports)
 __pycache__/
 *.pyc
+
+# Logs del maratón nocturno
+logs/
