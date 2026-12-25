@@ -1,4 +1,5 @@
 import argparse
+import ctypes
 import json
 import os
 import shutil
@@ -48,11 +49,65 @@ def verificar_comfy_activo():
         )
 
 
+def _memoria_libre_gb():
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+    stat = MEMORYSTATUSEX()
+    stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat))
+    return stat.ullAvailPhys / (1024 ** 3)
+
+
+def _strata_vivo():
+    resultado = subprocess.run(
+        'tasklist /FI "IMAGENAME eq strata.exe" /NH',
+        shell=True, capture_output=True, text=True,
+        creationflags=subprocess.CREATE_NO_WINDOW
+    )
+    return "strata.exe" in resultado.stdout
+
+
+def esperar_liberacion_ram(min_gb=16.0, max_seg=180):
+    """FIX 25-dic (crash de las 14:14, ComfyUI exit code 3): el viejo sleep(2)
+    de liberar_vram() era una carrera. Strata ocupa ~18 GB de RAM del sistema
+    y 'strata launch --stop' tarda ~30 s en tumbar el motor de verdad. Con solo
+    2 s de respiro, ComfyUI ya estaba staged el text encoder gemma-3 de 11.2 GB
+    de LTX-2.3 (offload device: cpu) con la RAM fisica agotada: los kernels HIP
+    se colgaban, el controlador caducaba (cuadro rojo de AMD Software) y
+    ComfyUI moria con exit 3. Ahora se espera a que strata.exe DESAPAREZCA y a
+    que la RAM libre supere la meta antes de enviar nada; si no, se aborta con
+    un mensaje claro en vez de reventar la GPU."""
+    inicio = time.time()
+    while time.time() - inicio < max_seg:
+        libre = _memoria_libre_gb()
+        vivo = _strata_vivo()
+        if not vivo and libre >= min_gb:
+            print(f"[OK] RAM lista para ComfyUI: {libre:.1f} GB libres y Strata detenido.")
+            time.sleep(3)  # respiro para que el driver de AMD termine de liberar la VRAM
+            return True
+        print(f"[...] Esperando liberacion: Strata vivo={vivo}, RAM libre={libre:.1f} GB (meta {min_gb:.0f} GB)...")
+        time.sleep(5)
+    raise RuntimeError(
+        f"RAM insuficiente tras {max_seg}s: {_memoria_libre_gb():.1f} GB libres (meta {min_gb:.0f} GB). "
+        "Cierra programas pesados (panel de Adrenalin, pestanas de Chrome) y reintenta."
+    )
+
+
 def liberar_vram():
     print("[1/4] Liberando VRAM (descargando LM Studio y deteniendo Strata)...")
     ejecutar_comando("lms unload --all")
     ejecutar_comando("strata launch --stop")
-    time.sleep(2)
+    esperar_liberacion_ram()
 
 
 def vaciar_cache_comfy():

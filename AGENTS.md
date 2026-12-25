@@ -19,7 +19,7 @@
 
 ## 3. Orquestador Automático de VRAM (`generar_comfy.py`)
 Ubicado en `.opencode/skills/comfy-artista/generar_comfy.py`. Gestiona automáticamente todo el ciclo sin intervención manual:
-1. **Liberación previa:** Descarga LM Studio (`lms unload --all`) y detiene Strata (`strata launch --stop`) para dejar los 16 GB de VRAM limpios.
+1. **Liberación previa:** Descarga LM Studio (`lms unload --all`) y detiene Strata (`strata launch --stop`) para dejar los 16 GB de VRAM limpios. Desde el 25-dic (FIX del crash de las 14:14: ComfyUI exit 3 + timeout del controlador HIP) esta liberación lleva una **puerta de RAM** (`esperar_liberacion_ram`): polling cada 5 s hasta que `strata.exe` desaparezca Y la RAM física libre sea ≥16 GB (máx. 180 s); si no se alcanza, aborta con mensaje claro en vez de enviar el prompt. El viejo `time.sleep(2)` era una carrera: Strata (≈18 GB de RAM) no había muerto cuando ComfyUI empezaba a staged el text encoder gemma-3 de 11.2 GB de LTX-2.3 con `offload device: cpu` → RAM agotada → kernels HIP colgados → cuadro rojo de AMD Software → ComfyUI muerto.
 2. **Inyección y envío:** Lee el flujo JSON correspondiente de `flujos/`, inyecta el prompt en inglés (soportando nodos `CLIPTextEncode`, `TextEncode` y `PrimitiveString`), genera semilla aleatoria y lo envía a la API de ComfyUI.
 3. **Recuperación:** Espera el renderizado, copia el resultado desde `ComfyUI-Shared\output` a la ruta indicada en `D:\proyectos\ImagenVideo\assets\`.
 4. **Restauración:** Vacía la caché de ComfyUI (`/free`), espera 5 segundos a que el driver de AMD libere la VRAM, rearranca Strata en 64K en segundo plano (`CREATE_NO_WINDOW`), espera a que el puerto `8080` esté activo y programa una limpieza retardada de LM Studio a los 10 segundos.
