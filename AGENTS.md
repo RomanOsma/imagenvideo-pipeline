@@ -1,5 +1,10 @@
 # CONTEXTO DE ARQUITECTURA LOCAL — PROYECTO IMAGENVIDEO
 
+## 0. REGLA DE ORO DE IDIOMA
+- **SIEMPRE hablar con el usuario en ESPAÑOL**: reportes, explicaciones, preguntas, propuestas, resúmenes y todo el texto visible en la conversación. El usuario es novato en cinematografía y no quiere leer inglés en la conversación.
+- Excepción técnica: los **prompts de generación** (FLUX/SDXL/LTX-2 vía `generar_comfy.py`) se escriben SIEMPRE en **inglés** (mejor calidad del modelo), pero su traducción al español se reporta en la conversación.
+- Los documentos internos del proyecto (bibles, guiones, investigaciones, trackers) se redactan en español; solo las FIRMAS VISUALES de los prompts van en inglés dentro de esos documentos.
+
 ## 1. Hardware y Reparto de Recursos
 - **Equipo:** Workstation Windows con GPU **AMD Radeon RX 7800 XT (16 GB VRAM)** y **32 GB RAM**.
 - **Regla de Oro de VRAM:** Los 16 GB de VRAM son compartidos de forma exclusiva. Nunca pueden estar cargados al mismo tiempo los modelos grandes de lenguaje y los modelos de generación multimedia de ComfyUI.
