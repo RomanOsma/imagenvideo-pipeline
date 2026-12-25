@@ -39,12 +39,11 @@ Memoria persistente del proyecto (patrón Base/memory). La FIRMA VISUAL (en ingl
 - Voz emotional: rápido, saltarín, valiente y ruidoso.
 
 ---
-## FORMATO DE PERSONAJES: ANTROPOMOS (decisión del usuario, 25-dic)
-Todos los personajes tienen FORMA HUMANOIDE (como la animación de frutas del duelo, pero con perros): cuerpo erguido como humano, PERO cara y pelaje reales y reconocibles de su raza (muzzle, orejas, ojos y constitución fieles a la raza). El estilo es FOTORREALISTA, no caricatura.
+## FORMATO DE PERSONAJES: CUERPO HUMANO + CABESA DE PERRO (v3, decisión del usuario 25-dic)
+Cada personaje es un CUERPO HUMANO erguido con la CABESA DE SU PERRO: la cabeza es realista y fiel a la raza (muzzle, orejas, ojos y pelaje), y el cuerpo humano tiene la constitución de la raza (mastín = enorme y de pecho ancho). Estilo FOTORREALISTA: no caricatura, no "furry" peludo-antropomorfo.
 
 ## Reglas de continuidad (para el director)
-1. Cada prompt de personaje lleva: `anthropomorphic humanoid dog character` + FIRMA VISUAL completa (rasgos de la raza) + estilo global.
-2. Estilo global del piloto (v2 antropomo): `photorealistic, cinematic, golden hour lighting, documentary style, standing on a cobblestone neighborhood street, shallow depth of field, humanoid upright posture, realistic fur texture, breed-accurate canine face`.
-3. Las firmas de arriba describen los rasgos de la raza (pelaje, ojos, constitución); en el prompt humanoide se combinan con el prefijo antropomo y el estilo global.
-4. Encadenado: el último frame de cada clip es la imagen de entrada del siguiente (regla de marathon_nocturno.ps1).
-5. Voces (fase montaje): narración con Piper TTS local; aunque suene imperfecta al principio, se iterará.
+1. Cada prompt de personaje lleva el prefijo v3: `photorealistic character portrait, a human body with the head of a dog, upright human posture, the dog head realistic and breed-accurate` + FIRMA (cabeza y cuerpo de la raza) + estilo global.
+2. Estilo global del piloto (v3): `documentary style, golden hour lighting, cinematic, standing on a cobblestone neighborhood street, shallow depth of field, photorealistic`.
+3. Encadenado: el último frame de cada clip es la imagen de entrada del siguiente (regla de marathon_nocturno.ps1).
+4. Voces (fase montaje): narración con Piper TTS local; aunque suene imperfecta al principio, se iterará.
