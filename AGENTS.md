@@ -16,6 +16,7 @@
 2. **LM Studio (`127.0.0.1:1234`):**
    - Modelo: `qwen2.5-vl-7b-instruct-abliterated` (configurado con auto-unload JIT a 1 minuto).
    - Rol: Agente `Artista` y comando `/comfy-artista` (visión multimodal, redacción creativa sin bloqueos y lanzamiento de generación multimedia).
+   - **CUÁNDO ARRANCAR LM STUDIO (regla de oro del usuario, 25-dic):** solo cuando sea necesario: (1) el usuario pide contenido que requiera el modelo sin censura (erótico, político, etc.), o (2) la tarea exige VER imágenes (QC de fichas/frames/clips), porque Strata es solo de texto y no tiene visión. El resto del tiempo Strata trabaja y LM Studio queda apagado. Cuando se use para visión o sin censura se aplica el ciclo completo de la regla de oro de VRAM: Strata detenido (puerta de RAM ≥16 GB) → trabajo → Strata rearrancado.
 3. **ComfyUI Desktop (`http://127.0.0.1:8188`):**
    - Motor de renderizado local con flujos API guardados en `D:\proyectos\ImagenVideo\flujos\`:
      - `flux_api.json`: FLUX.1 Schnell (generación de imágenes de máxima calidad fotorrealista y texto legible, ~20-25s por imagen).
