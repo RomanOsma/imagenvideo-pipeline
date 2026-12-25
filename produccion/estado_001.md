@@ -6,6 +6,7 @@ Tracker SDD: una fila por escena, actualizada por el coordinator tras cada fase.
 | Fase | Estado |
 |---|---|
 | 0. Memoria (bibles + guion + tracker) | OK — estilo v4 cartoon + guion v2 (commit 02f0c04) |
+| 0b. Sistema base /cine v2 (SDD-cine) | OK — skill cine-sdd, bibles de escenarios/estilo, tracker, comandos nuevos y agentes escenografo/verificador/montador + prompts v2 (commit d3d476d) |
 | 1. Guion guion_001 v2 | OK — 6 escenas reescritas en cartoon |
 | 2. Fichas (6 personajes + 4 localizaciones) | PENDIENTE — lote con permiso del usuario |
 | 3. Frames (6 escenas FLUX ancladas a fichas) | PENDIENTE — puerta de usuario |
