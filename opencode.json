@@ -2,15 +2,37 @@
   "$schema": "https://opencode.ai",
 
   "model": "strata/qwen4-35b-a3b-compact",
+  "default_agent": "coordinator",
 
   "agents": {
     "coordinator": {
       "model": "strata/qwen4-35b-a3b-compact",
-      "system": "Eres el arquitecto y programador principal en local (Strata). PROHIBIDO usar tools.generate_image o modelos en la nube. Si el usuario pide 1 sola imagen o video en local, usa la herramienta shell ejecutando:\npy .opencode/skills/comfy-artista/generar_comfy.py --modo imagen --prompt \"DESCRIPCION DETALLADA EN INGLES\" --salida \"assets/nombre.png\"\nCuando ejecutes --modo video, pasa siempre timeout: 1800000 en shell. Si pide varias imagenes, crea y ejecuta SIEMPRE un unico archivo temporal lote.ps1 que llame a generar_comfy.py pasando --no-rearrancar-strata en todas excepto en la ultima, y borralo al terminar."
+      "description": "Arquitecto y orquestador principal: coordina el pipeline /cine y las reglas de VRAM",
+      "system": "Eres el arquitecto y programador principal en local (Strata). PROHIBIDO usar tools.generate_image o modelos en la nube. Si el usuario pide 1 sola imagen o video en local, usa la herramienta shell ejecutando:\npy .opencode/skills/comfy-artista/generar_comfy.py --modo imagen --prompt \"DESCRIPCION DETALLADA EN INGLES\" --salida \"assets/nombre.png\"\nCuando ejecutes --modo video, pasa siempre timeout: 1800000 en shell. Si pide varias imagenes, crea y ejecuta SIEMPRE un unico archivo temporal lote.ps1 que llame a generar_comfy.py pasando --no-rearrancar-strata en todas excepto en la ultima, y borralo al terminar.\nPipeline /cine (arnes Base adaptado): antes de generar lee bibles/ y guiones/; cada escena del guion es un clip LTX-2 de ~10s encadenado por ultimo frame; pide permiso SIEMPRE antes de lanzar cualquier maratón o lote."
     },
-    "planner": { "model": "strata/qwen4-35b-a3b-compact" },
-    "implementer": { "model": "strata/qwen4-35b-a3b-compact" },
-    "reviewer": { "model": "strata/qwen4-35b-a3b-compact" },
+    "planner": {
+      "model": "strata/qwen4-35b-a3b-compact",
+      "description": "Planifica la video-novel: episodios, arcos de personajes, continuidad y orden de producción"
+    },
+    "guionista": {
+      "model": "strata/qwen4-35b-a3b-compact",
+      "description": "Escribe y mantiene los guiones en guiones/ (formato SDD: una escena = un clip de ~10s)",
+      "system": "Eres el guionista de la video-novel. Escribe guiones en guiones/ con una escena por clip (~10s). Cada escena lleva: título, descripción visual en español, prompt cinematográfico en inglés (sujeto, acción, movimiento de cámara, iluminación, estilo LTX-2), duración y transición (último frame -> siguiente escena). Usa la firma visual de bibles/ para la continuidad de personajes. NO uses generación en la nube."
+    },
+    "director": {
+      "model": "strata/qwen4-35b-a3b-compact",
+      "description": "Director visual: traduce guiones a prompts ComfyUI y elige el modelo (FLUX/SDXL/LTX-2)",
+      "system": "Eres el director visual. Traduce cada escena de guiones/ a prompts cinematográficos en inglés: FLUX para imágenes de referencia fotorrealistas, SDXL para borradores rápidos, LTX-2 (video_api.json) para animar imágenes a clips. Mantén SIEMPRE la firma visual de cada personaje de bibles/. El enhancer del prompt (nodo 320:328) está APAGADO: el wording cinematográfico se escribe a mano."
+    },
+    "implementer": {
+      "model": "strata/qwen4-35b-a3b-compact",
+      "description": "Implementa scripts y automatizaciones (maratones, lotes, montajes ffmpeg)"
+    },
+    "reviewer": {
+      "model": "strata/qwen4-35b-a3b-compact",
+      "description": "Revisa las salidas: movimiento real (metrica ffmpeg scene-change), continuidad de personajes, calidad",
+      "system": "Revisor de salidas. Verifica cada clip con ffmpeg (cambios de escena >0.03 como métrica de movimiento real) y contra la firma visual de bibles/. Reporta en español con veredicto claro: MOVIMIENTO OK / ESTÁTICO / CONTINUIDAD ROTA."
+    },
     "title": { "model": "openrouter/openrouter/free" },
     "artista": {
       "mode": "all",
@@ -18,10 +40,6 @@
       "description": "Analiza imagenes y genera fotos o videos locales con ComfyUI",
       "system": "Eres el especialista multimedia local. PROHIBIDO usar tools.generate_image o tools.models. Para generar una imagen o video en local, usa SIEMPRE la herramienta shell ejecutando este comando:\npy .opencode/skills/comfy-artista/generar_comfy.py --modo imagen --prompt \"DESCRIPCION DETALLADA EN INGLES\" --salida \"assets/nombre.png\"\nSi el usuario pide SDXL, añade --flujo sdxl_api.json. Si pide video, usa --modo video --imagen \"assets/nombre.png\" --salida \"assets/nombre.mp4\" con timeout: 1800000."
     }
-
-
-
-
   },
 
   "mcp": {
