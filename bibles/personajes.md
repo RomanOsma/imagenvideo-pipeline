@@ -47,3 +47,11 @@ Cada personaje es un CUERPO HUMANO erguido con la CABESA DE SU PERRO: la cabeza 
 2. Estilo global del piloto (v3): `documentary style, golden hour lighting, cinematic, standing on a cobblestone neighborhood street, shallow depth of field, photorealistic`.
 3. Encadenado: el último frame de cada clip es la imagen de entrada del siguiente (regla de marathon_nocturno.ps1).
 4. Voces (fase montaje): narración con Piper TTS local; aunque suene imperfecta al principio, se iterará.
+
+## Estado del piloto (25-dic): v3 APROBADO con reservas
+Usuario confirma: raza reconocible, formato cuerpo humano + cabeza de perro funciona. Mejoras pendientes:
+1. Algunos personajes sin pelaje animal en las partes del cuerpo humano (brazos/piernas/torso) -> los prompts de escena añaden `fur-covered human limbs`.
+2. Cuerpos desnudos muestran fallos -> evaluar ropa por personaje (personalidad) en la próxima iteración.
+3. Antes del maratón completo: prueba de UN clip (E5, clímax) para validar fórmula v3 animada + métrica de movimiento (scene changes > 0.03).
+4. LECCION (prueba E5, 25-dic): el prompt de escena heredo el vocabulario del guion ("dog race", "pack of dogs") y FLUX drew real dogs (FORMA ANIMAL en vez de cuerpo humano + cabeza de perro). REGLA: todo prompt de escena lleva el prefijo v3 SIEMPRE al principio y describe "human bodies wearing dog heads" como sujeto; nunca "dogs" como sujeto de la accion.
+5. El encadenado frame-clip funciona (prueba_video_01.mp4 renderizo OK en ~25 min); el fallo fue SOLO la frame inicial. Pipeline validado, prompt de escena corrigiendo.
