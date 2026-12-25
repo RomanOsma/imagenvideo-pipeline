@@ -56,7 +56,7 @@
   },
   "7": {
     "inputs": {
-      "text": "photorealistic, photographic, photo, realistic textures, film grain, grain, blurry, low quality, deformed, disfigured, text, watermark, logo, signature, people, crowd",
+      "text": "photorealistic, photographic, photo, realistic textures, realistic shadows, realistic lighting, film grain, grain, blurry, low quality, deformed, disfigured, text, watermark, logo, signature, people, crowd, dull colors, muted colors, dark gloomy lighting",
       "clip": [
         "4",
         1
@@ -76,7 +76,7 @@
       "cfg": 7,
       "sampler_name": "dpmpp_2m",
       "scheduler": "karras",
-      "denoise": 0.6,
+      "denoise": 0.8,
       "model": [
         "4",
         0
