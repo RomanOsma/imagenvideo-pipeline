@@ -1,13 +1,12 @@
 ---
-description: Pipeline cinematográfico completo de la video-novel (guion -> biblia -> prompts -> generacion local)
+description: Pipeline cinematográfico completo de la video-novel (SDD-cine: memoria -> fichas -> frames -> clips -> QC -> montaje)
 agent: coordinator
 ---
 
-Flujo /cine (arnes Base adaptado al proyecto ImagenVideo):
+Carga la skill `cine-sdd` y ejecuta el pipeline del episodio con el usuario:
 
-1. LEER memoria persistente: `bibles/` (personajes y firma visual) y `guiones/` (estado del guion y escenas pendientes).
-2. El `guionista` redacta o actualiza la escena en `guiones/` (una escena = un clip LTX-2 de ~10s).
-3. El `director` traduce la escena a prompts cinematográficos en inglés: FLUX para la imagen de referencia, LTX-2 (`video_api.json`) para el clip i2v. La firma visual de `bibles/` va SIEMPRE completa en cada prompt.
-4. Generación SIEMPRE en local vía `py .opencode/skills/comfy-artista/generar_comfy.py` (PROHIBIDO tools.generate_image/tools.generate_video o cualquier modelo en la nube).
-5. El `reviewer` verifica el clip (movimiento real con métrica ffmpeg scene-change, continuidad con la biblia) y reporta en español.
-6. PEDIR PERMISO antes de lanzar cualquier maratón, lote o relanzamiento de job.
+1. LEER toda la memoria persistente: `bibles/` (personajes, escenarios, estilo), `guiones/` y `produccion/estado_XXX.md`.
+2. Fases en orden (cada una termina con una PUERTA DE USUARIO, veredicto a ojos): guion (guionista) -> fichas de personajes y localizaciones (diseño de escenografo/director, generación en lote del artista con permiso, verificación del verificador) -> frames (artista, FLUX anclado a fichas) -> clips (artista, LTX-2 encadenado por último frame, timeout 1800000) -> QC (revisor métricas + verificador visión, bucle de corrección) -> montaje (montador).
+3. Generación SIEMPRE en local vía `py .opencode/skills/comfy-artista/generar_comfy.py` (PROHIBIDO tools.generate_image/tools.generate_video o cualquier modelo en la nube).
+4. PEDIR PERMISO antes de cualquier lote, maratón o relanzamiento de job (una petición directa del usuario cuenta como permiso para ese job concreto).
+5. ACTUALIZAR `produccion/estado_XXX.md` tras cada fase (tabla de fases + registro de cadena de escenas).
