@@ -61,7 +61,7 @@
   "mcp": {
     "servers": {
       "browse": { "disabled": true },
-      "comfyui": { "disabled": true }
+      "comfyui": { "disabled": false }
     }
   }
 }
