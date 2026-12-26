@@ -219,7 +219,7 @@ def main():
         gc.rearrancar_strata()
         LOG_FILE.close()
         LOG_FILE = None
-    log("=== FIN del QC. Informe en produccion/qc_anclaje_e1.md ===")
+    log(f"=== FIN del QC. Informe en produccion/{os.path.basename(REPORTE)} ===")
 
 
 if __name__ == "__main__":
