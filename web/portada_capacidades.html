@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata · Estudio de video-novela</title>
+<style>
+  :root{
+    --bg:#0b0b10; --bg2:#121218; --card:#16161d; --line:#26262e;
+    --txt:#e8e8ee; --mut:#9a9aa5; --dim:#6c6c78;
+    --gold:#e8b34c; --gold2:#f5c76a; --teal:#4fd1c5; --red:#f87171; --grn:#4ade80;
+    --mono:'Cascadia Mono','Consolas',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background-image:
+      radial-gradient(1200px 600px at 80% -10%, rgba(232,179,76,.07), transparent 60%),
+      radial-gradient(900px 500px at 10% 110%, rgba(79,209,197,.05), transparent 60%);
+    min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+  .brand h1{font-size:30px;letter-spacing:.5px;font-weight:700}
+  .brand h1 .dot{color:var(--gold)}
+  .brand p{color:var(--mut);font-size:13px;margin-top:4px}
+  .hw{display:flex;gap:10px;flex-wrap:wrap}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--mut);background:var(--bg2)}
+  .pill b{color:var(--txt);font-weight:600}
+
+  /* ---------- tabs ---------- */
+  nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px}
+  nav.tabs button{
+    background:var(--card);border:1px solid var(--line);color:var(--mut);
+    padding:10px 18px;border-radius:10px;font-size:14px;cursor:pointer;
+    transition:all .18s ease;font-weight:600;
+  }
+  nav.tabs button:hover{color:var(--txt);border-color:#3a3a44}
+  nav.tabs button.active{
+    background:linear-gradient(180deg,rgba(232,179,76,.14),rgba(232,179,76,.04));
+    border-color:var(--gold);color:var(--gold2);
+    box-shadow:0 0 0 1px rgba(232,179,76,.25), 0 6px 18px rgba(0,0,0,.35);
+  }
+
+  /* ---------- panels ---------- */
+  .panel{display:none;animation:fade .25s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card h3{font-size:15px;margin-bottom:14px;color:var(--txt)}
+  .card h3 .tag{font-size:11px;color:var(--dim);font-weight:500;margin-left:8px}
+
+  label{display:block;font-size:12px;color:var(--mut);margin:12px 0 6px;font-weight:600;letter-spacing:.3px}
+  textarea,select,input{
+    width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:8px;
+    color:var(--txt);padding:10px 12px;font-size:14px;font-family:inherit;
+  }
+  textarea{min-height:120px;resize:vertical;line-height:1.5}
+  textarea:focus,select:focus,input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 1px rgba(232,179,76,.3)}
+  select{cursor:pointer}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:140px}
+
+  button.cta{
+    margin-top:16px;width:100%;padding:12px 16px;border-radius:10px;cursor:pointer;
+    background:linear-gradient(180deg,var(--gold2),var(--gold));
+    border:1px solid #c99a3a;color:#1a1205;font-weight:700;font-size:14px;
+    transition:transform .12s ease,filter .12s ease;
+  }
+  button.cta:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  button.cta:active{transform:none}
+  button.ghost{
+    margin-top:10px;width:100%;padding:10px 16px;border-radius:10px;cursor:pointer;
+    background:transparent;border:1px solid var(--line);color:var(--mut);font-size:13px;font-weight:600;
+  }
+  button.ghost:hover{color:var(--txt);border-color:#3a3a44}
+
+  .hint{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .hint b{color:var(--mut)}
+
+  /* ---------- log ---------- */
+  .log{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px;font-family:var(--mono);font-size:12.5px;min-height:180px}
+  .log .line{display:flex;gap:8px;margin-bottom:7px;color:var(--mut);line-height:1.4}
+  .log .t{color:var(--dim);white-space:nowrap}
+  .log .st{white-space:nowrap}
+  .log .ok{color:var(--grn)} .log .warn{color:var(--gold)} .log .err{color:var(--red)} .log .info{color:var(--teal)}
+  .log .done{color:var(--txt)}
+  .bar{height:6px;background:#1e1e26;border-radius:6px;overflow:hidden;margin:10px 0}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--gold));transition:width .4s ease}
+
+  .statusdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:1px}
+  .statusdot.on{background:var(--grn);box-shadow:0 0 6px rgba(74,222,128,.6)}
+  .statusdot.off{background:var(--red)}
+
+  /* ---------- table ---------- */
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+  td .yes{color:var(--grn);font-weight:700} td .no{color:var(--red);font-weight:700} td .mid{color:var(--gold);font-weight:700}
+  .rank{font-family:var(--mono);color:var(--gold2)}
+
+  .note{border-left:3px solid var(--gold);background:rgba(232,179,76,.06);padding:12px 14px;border-radius:0 10px 10px 0;font-size:13px;color:var(--mut);line-height:1.6;margin-top:14px}
+  .note b{color:var(--txt)}
+
+  footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  footer b{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>Strata<span class="dot">.</span> estudio de video-novela</h1>
+      <p>Generación cinematográfica local · RX 7800 XT · ComfyUI · FLUX / SDXL / LTX-2</p>
+    </div>
+    <div class="hw">
+      <span class="pill"><b>GPU</b> RX 7800 XT · 16 GB</span>
+      <span class="pill"><b>Motor</b> ComfyUI · 127.0.0.1:8188</span>
+      <span class="pill"><b>Regla</b> local por defecto · nube con permiso</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="imagen" class="active">🎨 Generar imagen</button>
+    <button data-tab="video">🎬 Generar video</button>
+    <button data-tab="mejorar">🔧 Mejorar / editar</button>
+    <button data-tab="investigar">🔍 Investigar</button>
+  </nav>
+
+  <!-- ================= IMAGEN ================= -->
+  <section class="panel active" id="p-imagen">
+    <div class="grid">
+      <div class="card">
+        <h3>Prompt de imagen <span class="tag">FLUX.1 Schnell · fotorrealista · ~20-25 s</span></h3>
+        <label>Descripción (en inglés para el modelo)</label>
+        <textarea id="img-prompt" placeholder="3D animated cartoon film style, Pixar-style CGI rendering, vibrant saturated colors, warm golden hour glow: a cartoon human runner with the head of a border collie standing at the starting line of a medieval Spanish plaza..."></textarea>
+        <div class="row">
+          <div><label>Modelo</label>
+            <select id="img-model">
+              <option value="flux">FLUX.1 Schnell (máxima calidad)</option>
+              <option value="sdxl">SDXL (rápido · borradores · 8-12 s)</option>
+            </select>
+          </div>
+          <div><label>Formato</label>
+            <select id="img-aspect">
+              <option>16:9</option><option>1:1</option><option>4:3</option><option>3:2</option><option>2:3</option><option>9:16</option>
+            </select>
+          </div>
+          <div><label>Semilla (opcional)</label>
+            <input id="img-seed" type="number" placeholder="aleatorio">
+          </div>
+        </div>
+        <button class="cta" id="img-run">▶ Simular pipeline de generación</button>
+        <button class="ghost" id="img-copy">Copiar prompt</button>
+        <div class="hint"><b>Esto es una demo visual.</b> La generación real la dispara el agente Strata vía <span style="font-family:var(--mono)">generar_comfy.py</span> en tu RX 7800 XT. Pídeselo en OpenCode: «genera X con FLUX».</div>
+      </div>
+      <div class="card">
+        <h3>Pipeline <span class="tag">orquestador de VRAM</span></h3>
+        <div class="bar"><i id="img-bar"></i></div>
+        <div class="log" id="img-log">
+          <div class="line"><span class="t">--:--</span><span class="st info">listo</span><span>Pulsa «Simular» para ver los 4 pasos del orquestador.</span></div>
+        </div>
+        <div class="note">El orquestador <b>libera la VRAM</b> (detiene Strata y descarga LM Studio), <b>espera la puerta de RAM ≥16 GB</b>, inyecta el prompt, renderiza, copia el resultado a <span style="font-family:var(--mono)">assets/</span> y <b>rearranca Strata</b> en 64K.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIDEO ================= -->
+  <section class="panel" id="p-video">
+    <div class="grid">
+      <div class="card">
+        <h3>Prompt de video <span class="tag">LTX-2.3 image-to-video · ~25-30 min/clip</span></h3>
+        <label>Movimiento (en inglés, con la firma visual completa del personaje)</label>
+        <textarea id="vid-prompt" placeholder="dynamic tracking shot with motion blur: a cartoon human runner with the head of a border collie sprints at full speed down the narrow cobblestone street..."></textarea>
+        <div class="row">
+          <div><label>Frame de entrada (ancla)</label>
+            <select id="vid-frame">
+              <option>escena_01_plaza_mayor.png</option>
+              <option>escena_02_allejo_calculo.png</option>
+              <option>escena_03_arranque_calle.png</option>
+              <option>escena_04_atajo_allejo.png</option>
+              <option>escena_05_arco_estrella.png</option>
+              <option>escena_06_victoria_plaza.png</option>
+            </select>
+          </div>
+          <div><label>Duración</label>
+            <select id="vid-dur"><option>~10 s</option><option>~5 s</option></select>
+          </div>
+        </div>
+        <button class="cta" id="vid-run">▶ Simular cadena de clips</button>
+        <button class="ghost" id="vid-copy">Copiar prompt</button>
+        <div class="hint"><b>Encadenado por último frame:</b> cada clip N entra con el último frame del clip N-1, así toda la cadena hereda una única identidad (anti-deriva). El último frame del clip 6 = portada candidata.</div>
+      </div>
+      <div class="card">
+        <h3>Cadena LTX-2 <span class="tag">6 clips · guion 002</span></h3>
+        <div class="bar"><i id="vid-bar"></i></div>
+        <div class="log" id="vid-log">
+          <div class="line"><span class="t">--:--</span><span class="st info">listo</span><span>Pulsa «Simular» para ver el flujo de la cadena completa.</span></div>
+        </div>
+        <div class="note">Maratón nocturno en ventana desatada con <span style="font-family:var(--mono)">timeout /t 30</span> (el primer clip detiene Strata, que es el backend del agente). Log en <span style="font-family:var(--mono)">logs/</span>. Si un clip muere a mitad, se recuperan los vídeos huérfanos de <span style="font-family:var(--mono)">ComfyUI-Shared/output/video/</span>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MEJORAR ================= -->
+  <section class="panel" id="p-mejorar">
+    <div class="grid">
+      <div class="card">
+        <h3>Mejorar / editar <span class="tag">edición encadenada con referencia</span></h3>
+        <label>Qué corregir (en inglés)</label>
+        <textarea id="edit-prompt" placeholder="keep the same character identity, fix the facial proportions, keep the medieval plaza background unchanged..."></textarea>
+        <div class="row">
+          <div><label>Imagen de referencia (ancla de identidad)</label>
+            <select id="edit-ref">
+              <option>ficha_01_rajar.png</option>
+              <option>ficha_02_granate.png</option>
+              <option>ficha_03_flecha.png</option>
+              <option>ficha_04_boreal.png</option>
+              <option>ficha_05_manchas.png</option>
+              <option>ficha_06_chispas.png</option>
+              <option>loc_c1_caceres.png</option>
+            </select>
+          </div>
+          <div><label>Fuerza del edit</label>
+            <select id="edit-strength"><option>Sutil</option><option>Medium</option><option>Fuerte</option></select>
+          </div>
+        </div>
+        <button class="cta" id="edit-run">▶ Simular corrección</button>
+        <button class="ghost" id="edit-copy">Copiar prompt</button>
+        <div class="hint"><b>Anti-deriva:</b> la edición se ancla a la ficha canónica del personaje (retrato de cabeza grande v2, ya aprobadas por el director). La referencia se pasa al modelo como imagen de entrada, no como texto.</div>
+      </div>
+      <div class="card">
+        <h3>Resultado <span class="tag">QC contra la ficha</span></h3>
+        <div class="bar"><i id="edit-bar"></i></div>
+        <div class="log" id="edit-log">
+          <div class="line"><span class="t">--:--</span><span class="st info">listo</span><span>Pulsa «Simular» para ver el paso de corrección y verificación.</span></div>
+        </div>
+        <div class="note">Tras editar, el <b>verificador visual</b> compara el resultado contra la ficha (identidad del personaje y del lugar). El director siempre tiene la última palabra en las puertas de revisión.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= INVESTIGAR ================= -->
+  <section class="panel" id="p-investigar">
+    <div class="card" style="margin-bottom:18px">
+      <h3>Métodos de generación <span class="tag">persistencia de personaje · animación</span></h3>
+      <table>
+        <thead><tr><th>Método</th><th>Persistencia de personaje</th><th>¿Local en 16 GB?</th><th>Animación</th><th>Veredicto</th></tr></thead>
+        <tbody>
+          <tr><td><span class="rank">1</span> LoRA por personaje</td><td><span class="yes">Alta</span> — memoriza la identidad con 10-15 imágenes</td><td><span class="yes">Sí</span> — entrena en 4-7 GB</td><td>—</td><td><span class="yes">La solución real al drift</span></td></tr>
+          <tr><td><span class="rank">2</span> Chaining último-frame</td><td><span class="mid">Media</span> — hereda identidad de un frame ancla</td><td><span class="yes">Sí</span> — LTX-2 i2v</td><td><span class="yes">Sí</span></td><td><span class="mid">Mitigación actual (guion 002)</span></td></tr>
+          <tr><td><span class="rank">3</span> IPAdapter / InstantID</td><td><span class="no">Baja</span> — solo rostros humanos reales, no cartoon</td><td><span class="mid">Parcial</span></td><td>—</td><td><span class="no">Descartado (E1-E5/B1 fallaron)</span></td></tr>
+          <tr><td><span class="rank">4</span> FLUX Kontext / nano-banana (nube)</td><td><span class="mid">Media</span> — mejora pero sin memoria entre sesiones</td><td><span class="no">No</span> — servicio online</td><td><span class="mid">Limitada</span></td><td><span class="mid">Alternativa con permiso del director</span></td></tr>
+          <tr><td><span class="rank">5</span> FLUX texto-only + firma completa</td><td><span class="mid">Media-baja</span> — deriva entre escenas</td><td><span class="yes">Sí</span></td><td>—</td><td><span class="mid">Base actual de los 6 frames</span></td></tr>
+        </tbody>
+      </table>
+      <div class="note"><b>Recomendación central:</b> entrenar un <b>LoRA por personaje</b> es la única solución real al drift de identidad en una serie. Cada LoRA se entrena con 10-15 imágenes de la ficha y cabe sobrado en tu RX 7800 XT. Para los proyectos «sistema solar», el mismo patrón aplica: LoRA de cada agente + chaining de frames para la continuidad.</div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Estado de la investigación <span class="tag">guion 002 · Cáceres</span></h3>
+        <div class="log">
+          <div class="line"><span class="t">26-dic</span><span class="st ok">✓</span><span>6 frames FLUX aprobados como prueba (deriva detectada por el director).</span></div>
+          <div class="line"><span class="t">26-dic</span><span class="st ok">✓</span><span>Anclaje IPAdapter cerrado: 5/5 fallos (E1-E5) + B1.</span></div>
+          <div class="line"><span class="t">26-dic</span><span class="st ok">✓</span><span>Cadena de 6 clips LTX-2 diseñada y tooling verificado.</span></div>
+          <div class="line"><span class="t">26-dic</span><span class="st warn">◌</span><span>Documento de investigación profunda: pendiente de escribir.</span></div>
+          <div class="line"><span class="t">—</span><span class="st info">◌</span><span>Entrenamiento LoRA por personaje: propuesta para la siguiente serie.</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Hardware y reglas <span class="tag">orquestador de VRAM</span></h3>
+        <div class="log">
+          <div class="line"><span class="st info">GPU</span><span>RX 7800 XT · 16 GB VRAM compartidos exclusivamente.</span></div>
+          <div class="line"><span class="st info">RAM</span><span>32 GB · puerta ≥16 GB libres antes de renderizar.</span></div>
+          <div class="line"><span class="st info">Regla</span><span>Nunca coexisten modelos de lenguaje y multimedia en VRAM.</span></div>
+          <div class="line"><span class="st warn">Nube</span><span>Solo si local no alcanza Y con permiso previo explícito.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span><b>Strata</b> · agente local de programación y orquestación (qwen4-35b-a3b · 64K)</span>
+    <span>Demo de capacidades · la generación real se lanza desde OpenCode</span>
+  </footer>
+</div>
+
+<script>
+  // ---- tabs ----
+  const tabs=document.getElementById('tabs');
+  const panels={imagen:'p-imagen',video:'p-video',mejorar:'p-mejorar',investigar:'p-investigar'};
+  tabs.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b)return;
+    tabs.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    Object.values(panels).forEach(id=>document.getElementById(id).classList.remove('active'));
+    document.getElementById(panels[b.dataset.tab]).classList.add('active');
+  });
+
+  // ---- helpers ----
+  const now=()=>new Date().toTimeString().slice(0,8);
+  function log(el,cls,txt){
+    const d=document.createElement('div');d.className='line';
+    d.innerHTML=`<span class="t">${now()}</span><span class="st ${cls}">${txt}</span>`;
+    el.appendChild(d);
+  }
+  function bar(el,pct){el.style.width=pct+'%';}
+
+  // ---- simulaciones ----
+  function runSeq(steps,logEl,barEl,doneTxt){
+    logEl.innerHTML='';barEl.style.width='0%';
+    let i=0;
+    const tick=()=>{
+      if(i>=steps.length){log(logEl,'done',doneTxt);barEl.style.width='100%';return;}
+      const s=steps[i];
+      log(logEl,s.cls,s.txt);
+      barEl.style.width=Math.round((i+1)/steps.length*100)+'%';
+      i++;
+      setTimeout(tick,s.ms||600);
+    };
+    setTimeout(tick,120);
+  }
+
+  const imgSteps=[
+    {cls:'info',txt:'[1/4] Liberando VRAM: lms unload --all + strata launch --stop',ms:700},
+    {cls:'warn',txt:'[2/4] Puerta de RAM: esperando >=16 GB libres (poll 5 s)',ms:900},
+    {cls:'info',txt:'[3/4] Inyectando prompt en el flujo + semilla aleatoria -> POST /prompt',ms:800},
+    {cls:'info',txt:'[3/4] Renderizando (FLUX.1 Schnell ~20-25 s)...',ms:1200},
+    {cls:'ok',  txt:'[3/4] Resultado copiado a assets/',ms:600},
+    {cls:'info',txt:'[4/4] Caché ComfyUI /free + rearrancar Strata 64K',ms:800},
+    {cls:'ok',  txt:'Pipeline completado (demo).',ms:400},
+  ];
+  const vidSteps=[
+    {cls:'info',txt:'Pre-check: ComfyUI :8188 vivo, cola vacía',ms:600},
+    {cls:'warn',txt:'[1/6] Clip 1: liberar VRAM + puerta RAM >=16 GB',ms:800},
+    {cls:'info',txt:'[2/6] Clip 1: inyectar prompt (enhancer OFF) -> LTX-2.3 i2v',ms:900},
+    {cls:'info',txt:'[3/6] Clip 1: renderizando ~25-30 min...',ms:1300},
+    {cls:'ok',  txt:'[4/6] Clip 1 listo: extraer ultimo frame (AV1)',ms:700},
+    {cls:'info',txt:'[5/6] Clip 2 entra con el ultimo frame del clip 1 (cadena)',ms:900},
+    {cls:'warn',txt:'[6/6] ... clips 3-6 encadenados (maraton nocturno)',ms:1100},
+    {cls:'ok',  txt:'Cadena completada (demo). Ultimo frame = portada candidata.',ms:400},
+  ];
+  const editSteps=[
+    {cls:'info',txt:'Cargando ficha de identidad como referencia de entrada',ms:700},
+    {cls:'info',txt:'Aplicando correccion encadenada al modelo',ms:900},
+    {cls:'info',txt:'Renderizando resultado mejorado',ms:1000},
+    {cls:'warn',txt:'QC: verificador compara contra la ficha (identidad)',ms:900},
+    {cls:'ok',  txt:'Identidad verificada. Pending revision del director.',ms:500},
+  ];
+
+  document.getElementById('img-run').onclick=()=>runSeq(imgSteps,document.getElementById('img-log'),document.getElementById('img-bar'),'Imagen generada (demo). Para generar de verdad, pidelo a Strata.');
+  document.getElementById('vid-run').onclick=()=>runSeq(vidSteps,document.getElementById('vid-log'),document.getElementById('vid-bar'),'Cadena de clips completada (demo).');
+  document.getElementById('edit-run').onclick=()=>runSeq(editSteps,document.getElementById('edit-log'),document.getElementById('edit-bar'),'Correccion lista (demo).');
+
+  // ---- copiar prompt ----
+  function copy(id,msg){
+    const t=document.getElementById(id).value.trim();
+    if(!t){alert('Escribe un prompt primero.');return;}
+    navigator.clipboard.writeText(t).then(()=>{
+      const el=document.getElementById(msg);
+      el.innerHTML=`<div class="line"><span class="t">${now()}</span><span class="st ok">copiado</span><span>Prompt en el portapapeles.</span></div>`;
+    }).catch(()=>alert('No se pudo copiar ( Clipboard bloqueado ).'));
+  }
+  document.getElementById('img-copy').onclick=()=>copy('img-prompt','img-log');
+  document.getElementById('vid-copy').onclick=()=>copy('vid-prompt','vid-log');
+  document.getElementById('edit-copy').onclick=()=>copy('edit-prompt','edit-log');
+</script>
+</body>
+</html>
