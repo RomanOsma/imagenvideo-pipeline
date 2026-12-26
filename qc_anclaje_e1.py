@@ -19,9 +19,11 @@ COMFY_URL = "http://127.0.0.1:8188"
 MODELO_VL = "qwen2.5-vl-7b-instruct-abliterated"
 RAIZ = os.getcwd()
 FICHA = os.path.join(RAIZ, "assets", "fichas", "ficha_01_rajar.png")
-FRAME = os.path.join(RAIZ, "assets", "frames", "escena_01_anclaje_ipadapter.png")
+# Argumentos opcionales: argv[1] = frame a verificar, argv[2] = nombre del informe
+# (sin argumentos: frame de E1 y su informe por defecto).
+FRAME = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RAIZ, "assets", "frames", "escena_01_anclaje_ipadapter.png")
 LOG_DIR = os.path.join(RAIZ, "logs")
-REPORTE = os.path.join(RAIZ, "produccion", "qc_anclaje_e1_retest.md")
+REPORTE = os.path.join(RAIZ, "produccion", sys.argv[2] if len(sys.argv) > 2 else "qc_anclaje_e1.md")
 
 sys.path.insert(0, os.path.join(".opencode", "skills", "comfy-artista"))
 import generar_comfy as gc
@@ -160,9 +162,9 @@ def extraer_campo(texto, clave):
 def escribir_reporte(texto, error):
     veredicto = "INDETERMINADO" if error else "VER"
     lineas = []
-    lineas.append("# QC ANCLAJE E1 - guion 002 (Caceres): IPAdapter sobre SDXL")
+    lineas.append(f"# QC ANCLAJE ({os.path.basename(FRAME)}) - guion 002 (Caceres): IPAdapter sobre SDXL")
     lineas.append("")
-    lineas.append(f"Fecha: {time.strftime('%d-dic-2026 %H:%M')} | Referencia: `assets/fichas/ficha_01_rajar.png` | Frame generado: `assets/frames/escena_01_anclaje_ipadapter.png`")
+    lineas.append(f"Fecha: {time.strftime('%d-dic-2026 %H:%M')} | Referencia: `{FICHA}` | Frame generado: `{FRAME}`")
     lineas.append("")
     if error:
         lineas.append(f"**ERROR**: {error}")
