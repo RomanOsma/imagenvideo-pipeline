@@ -15,7 +15,7 @@
 
 $ErrorActionPreference = "Continue"
 
-$raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
+$raiz = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $raiz   # generar_comfy.py resuelve flujos/ y assets/ relativas al CWD
 
 $scripto = Join-Path $raiz ".opencode\skills\comfy-artista\generar_comfy.py"
