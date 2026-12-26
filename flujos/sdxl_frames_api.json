@@ -1,0 +1,137 @@
+{
+  "4": {
+    "inputs": {
+      "ckpt_name": "sd_xl_base_1.0.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint - SDXL BASE",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "10": {
+    "inputs": {
+      "image": "placeholder.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Cargar imagen de entrada (img2img)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "11": {
+    "inputs": {
+      "pixels": [
+        "10",
+        0
+      ],
+      "vae": [
+        "4",
+        2
+      ]
+    },
+    "class_type": "VAEEncode",
+    "_meta": {
+      "title": "Codificar imagen a latente",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "6": {
+    "inputs": {
+      "text": "3D animated cartoon film style, Pixar-style CGI rendering, vibrant saturated colors, warm lighting",
+      "clip": [
+        "4",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Codificar texto CLIP (Prompt)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "7": {
+    "inputs": {
+      "text": "photorealistic, photographic, photo, realistic textures, realistic shadows, realistic lighting, film grain, grain, blurry, low quality, deformed, disfigured, text, watermark, logo, signature, dull colors, muted colors, dark gloomy lighting",
+      "clip": [
+        "4",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Codificar texto CLIP (Negativo)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "12": {
+    "inputs": {
+      "seed": 1,
+      "steps": 28,
+      "cfg": 7,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.8,
+      "model": [
+        "4",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "11",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler img2img",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "13": {
+    "inputs": {
+      "samples": [
+        "12",
+        0
+      ],
+      "vae": [
+        "4",
+        2
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "Decodificacion VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  },
+  "14": {
+    "inputs": {
+      "filename_prefix": "frames_002",
+      "images": [
+        "13",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Guardar imagen",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.33"
+    }
+  }
+}
