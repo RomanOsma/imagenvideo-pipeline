@@ -200,7 +200,15 @@ def encontrar_nodos_positivos(workflow):
             continue
         visitados.add(nid)
         inputs = workflow[nid].get("inputs", {})
-        for key in ("conditioning", "guiding"):
+        # FIX 26-dic: se anade "positive" al rastreo porque ReferenceMultiLatent
+        # (prueba de anclaje multi-referencia con FLUX) expone sus entradas de
+        # condicionamiento como "positive"/"negative", no como "conditioning".
+        # Sin este fix el prompt de escena no llegaba a CLIPTextEncodeFlux a
+        # traves del nodo de referencias (la cadena se cortaba en el nodo ref).
+        # El rastreo de NEGATIVOS se mantiene Separado: nunca se sigue "negative"
+        # desde la cola de positivos, asi el encoder negativo no recibe el prompt
+        # de escena.
+        for key in ("conditioning", "guiding", "positive"):
             if key in inputs and isinstance(inputs[key], list) and len(inputs[key]) > 0:
                 origen_id = str(inputs[key][0])
                 positivos.add(origen_id)

@@ -1,0 +1,266 @@
+{
+  "38": {
+    "inputs": {
+      "unet_name": "flux1-schnell.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Cargar modelo de difusión FLUX",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "39": {
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Cargar VAE de FLUX",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "40": {
+    "inputs": {
+      "clip_name1": "clip_l.safetensors",
+      "clip_name2": "t5xxl_fp16.safetensors",
+      "type": "flux",
+      "device": "default"
+    },
+    "class_type": "DualCLIPLoader",
+    "_meta": {
+      "title": "Cargar CLIP dual para FLUX",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "41": {
+    "inputs": {
+      "clip_l": "PLACEHOLDER_PROMPT_DE_ESCENA_INYECTADO POR EL SCRIPT",
+      "t5xxl": "PLACEHOLDER_PROMPT_DE_ESCENA_INYECTADO POR EL SCRIPT",
+      "guidance": 3.5,
+      "clip": [
+        "40",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncodeFlux",
+    "_meta": {
+      "title": "Prompt de escena (se inyecta automaticamente)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "43": {
+    "inputs": {
+      "clip_l": "photorealistic, realistic dogs, dog heads attached to dog bodies, watermark, signature, text, blurry, deformed, extra limbs, bad anatomy",
+      "t5xxl": "photorealistic, realistic dogs, dog heads attached to dog bodies, watermark, signature, text, blurry, deformed, extra limbs, bad anatomy",
+      "guidance": 3.5,
+      "clip": [
+        "40",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncodeFlux",
+    "_meta": {
+      "title": "Prompt negativo estatico (anti-deriva)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "50": {
+    "inputs": {
+      "image": "loc_c1_caceres.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 0 - Ficha LOC-C1 (dimensiona el latente vacio)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "51": {
+    "inputs": {
+      "image": "ficha_01_rajar.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 1 - Ficha Rajar",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "52": {
+    "inputs": {
+      "image": "ficha_02_granate.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 2 - Ficha Granate",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "53": {
+    "inputs": {
+      "image": "ficha_03_flecha.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 3 - Ficha Flecha",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "54": {
+    "inputs": {
+      "image": "ficha_04_boreal.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 4 - Ficha Boreal",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "55": {
+    "inputs": {
+      "image": "ficha_05_manchas.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 5 - Ficha Manchas",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "56": {
+    "inputs": {
+      "image": "ficha_06_chispas.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "REF 6 - Ficha Chispas",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "57": {
+    "inputs": {
+      "positive": [
+        "41",
+        0
+      ],
+      "negative": [
+        "43",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ],
+      "resolution": "keep resolution",
+      "images.image0": [
+        "50",
+        0
+      ],
+      "images.image1": [
+        "51",
+        0
+      ],
+      "images.image2": [
+        "52",
+        0
+      ],
+      "images.image3": [
+        "53",
+        0
+      ],
+      "images.image4": [
+        "54",
+        0
+      ],
+      "images.image5": [
+        "55",
+        0
+      ],
+      "images.image6": [
+        "56",
+        0
+      ]
+    },
+    "class_type": "ReferenceMultiLatent",
+    "_meta": {
+      "title": "Anclaje multi-referencia (7 imagenes: loc card + 6 fichas)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "31": {
+    "inputs": {
+      "seed": 1,
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "38",
+        0
+      ],
+      "positive": [
+        "57",
+        0
+      ],
+      "negative": [
+        "57",
+        1
+      ],
+      "latent_image": [
+        "57",
+        2
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler FLUX (4 pasos, cfg 1)",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "31",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "Decodificacion VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  },
+  "9": {
+    "inputs": {
+      "filename_prefix": "e1_flux_ref_test",
+      "images": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Guardar imagen de prueba",
+      "cnr_id": "comfy-core",
+      "ver": "0.3.40"
+    }
+  }
+}
