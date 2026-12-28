@@ -72,9 +72,10 @@ def _strata_vivo():
     resultado = subprocess.run(
         'tasklist /FI "IMAGENAME eq strata.exe" /NH',
         shell=True, capture_output=True, text=True,
+        encoding="utf-8", errors="replace",
         creationflags=subprocess.CREATE_NO_WINDOW
     )
-    return "strata.exe" in resultado.stdout
+    return "strata.exe" in (resultado.stdout or "")
 
 
 def esperar_liberacion_ram(min_gb=16.0, max_seg=180):
