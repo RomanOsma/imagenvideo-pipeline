@@ -1,90 +1,80 @@
-# scripts/tracker_ultimos_frame.py
-# Mantiene actualizada la línea 25-27 del estado_001.md con el último frame guardado por clip.
-# Uso: python .\scripts\tracker_ultimos_frame.py --clip assets\videos\clip_01.mp4 --ultimate-frame assets\frames\ultimo_frame_ref.png
-# - CWD debe ser la raíz del proyecto.
-# - Formato ASCII puro. Agrega línea al final si no hay, o la reemplaza.
-
-import argparse, pathlib, os, sys
-from pathlib import Path
+# ==============================================================
+#  tracker_ultimos_frame.py - Registro idempotente de clips y
+#  ultimos frames en produccion/estado_001.md.
+#
+#  Uso (CWD = raiz del proyecto):
+#    py scripts/tracker_ultimos_frame.py --clip assets/clips/clip_01.mp4 ^
+#       --ultimo-frame assets/frames/entrada_e2.png
+#
+#  Mantiene una seccion al final del tracker con una linea por
+#  clip. No reescribe ni normaliza el resto del documento (UTF-8).
+#  Salida de consola 100% ASCII (Windows cp1252).
+# ==============================================================
+import argparse
+import pathlib
+import sys
 
 RAIZ = pathlib.Path(".").resolve()
+TRACKER = RAIZ / "produccion" / "estado_001.md"
+MARCA = "## Registro automatico de ultimos frames"
+
 
 def main():
-    p = argparse.ArgumentParser(description="Actualiza tracker estado_001.md con último frame")
-    p.add_argument("--clip", required=True, help="Ruta al clip .mp4 generado (relativo a RAIZ)")
-    p.add_argument("--ultimate-frame", required=True, help="Ruta a la imagen del último frame guardado")
+    p = argparse.ArgumentParser(description="Registra clip y ultimo frame en el tracker")
+    p.add_argument("--clip", required=True, help="Ruta al clip .mp4 (relativa a la raiz)")
+    p.add_argument("--ultimo-frame", required=True, help="Ruta al ultimo frame guardado")
     args = p.parse_args()
 
-    clip = RAIZ / args.clip
-    uf = RAIZ / args.ultimate_frame
+    clip_rel = args.clip.replace("\\", "/")
+    uf_rel = args.ultimo_frame.replace("\\", "/")
+    if not (RAIZ / clip_rel).exists():
+        print(f"[ERROR] No existe el clip: {clip_rel}")
+        sys.exit(1)
+    if not (RAIZ / uf_rel).exists():
+        print(f"[ERROR] No existe el ultimo frame: {uf_rel}")
+        sys.exit(1)
 
-    # Leer tracker actual
-    tracker = RAIZ / "produccion" / "estado_001.md"
-    if not tracker.exists():
-        print(f"❌ Tracker no encontrado: {tracker}"); return
+    if not TRACKER.exists():
+        print(f"[ERROR] No existe el tracker: {TRACKER}")
+        sys.exit(1)
 
-    contenido = tracker.read_text(encoding="utf-8")
+    contenido = TRACKER.read_text(encoding="utf-8")
+    if not contenido.endswith("\n"):
+        contenido += "\n"
+    lineas = contenido.splitlines()
+    nueva_linea = f"- {clip_rel} -> {uf_rel}"
 
-    # Buscar la línea 26 (aprox): "26. PAGINA HTML DE CAPACIDADES CREADA..."
-    # Queremos insertar o reemplazar la línea 28 (después de la item 26) con los datos del clip
-    # Patrón genérico: buscar "ULTIMO FRAME" o "ULTIMO CLI" en el bloque de items
-    # Si no hay, la añadimos al final del bloque activo.
+    # Localizar la seccion marcada
+    inicio = None
+    for i, linea in enumerate(lineas):
+        if linea.strip() == MARCA:
+            inicio = i
+            break
 
-    nueva_linea = f"    📁 Clip generado: {clip.name} | Último frame guardado: {uf.name}"
-
-    # Insertar después de la línea que contenga "PAGINA HTML" o al final del bloque de items 23-26
-    # Estrategia: reemplazar la última línea vacía o insertar al final del archivo si no hay patrón
-    lineas = contenido.split("\n")
-
-    # Buscar índice de la última línea que empiece con número de item (23., 24., 25., 26.)
-    idx_insert = None
-    for i, line in enumerate(lineas):
-        stripped = line.strip()
-        if stripped.startswith(("23.", "24.", "25.", "26.")) or (stripped.startswith("2") and "." in stripped[:3]):
-            # Guardar el índice más cercano al final del bloque de items
-            idx_insert = i
-
-    if idx_insert is not None:
-        # Insertar después de ese item
-        lineas.insert(idx_insert + 1, nueva_linea)
-    else:
-        # Fallback: añadir al final del archivo (antes del footer si hay)
-        # Quitar línea final vacía si es necesario
-        if lineas and lineas[-1].strip() == "":
-            lineas.pop()
+    if inicio is None:
+        lineas.append("")
+        lineas.append(MARCA)
         lineas.append(nueva_linea)
-
-    nuevo_contenido = "\n".join(lineas)
-
-    # Verificar que el nuevo contenido no rompa el formato ASCII (sin tildes, sin guiones largos)
-    # Sustituir cualquier caracter no ASCII por su equivalencia simple
-    def limpia_ascii(texto):
-        # Sustituir guiones largos por -- y tildes por su versión simple
-        replacements = {
-            '\u2013': '-',   # en dash
-            '\u2014': '--',  # em dash
-            '\u2018': "'",   # left single quote
-            '\u2019': "'",   # right single quote
-            '\u201c': '"',   # left double quote
-            '\u201d': '"',   # right double quote
-            '\u2026': '...', # ellipsis
-        }
-        for k, v in replacements.items():
-            texto = texto.replace(k, v)
-        return texto
-
-    nuevo_contenido_limpio = limpia_ascii(nuevo_contenido)
-
-    if nuevo_contenido_limpio != contenido:
-        # Hay cambios por normalizar, guardar la versión limpia
-        with open(tracker, "w", encoding="ascii", newline="\n") as f:
-            f.write(nuevo_contenido_limpio)
-        print(f"✔ Tracker actualizado y normalizado a ASCII puro: {tracker.name}")
     else:
-        # Ya está limpio, escribir directamente
-        with open(tracker, "w", encoding="ascii", newline="\n") as f:
-            f.write(contenido)
-        print(f"✔ Tracker escrito (ya ASCII): {tracker.name}")
+        fin = len(lineas)
+        for j in range(inicio + 1, len(lineas)):
+            if lineas[j].startswith("## "):
+                fin = j
+                break
+        # Reemplazar si ya existe una entrada para este clip
+        reemplazado = False
+        for j in range(inicio + 1, fin):
+            if lineas[j].startswith(f"- {clip_rel} ->"):
+                lineas[j] = nueva_linea
+                reemplazado = True
+                break
+        if not reemplazado:
+            # Insertar al final de la seccion (antes de la siguiente cabecera)
+            lineas.insert(fin, nueva_linea)
+
+    TRACKER.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    print(f"[OK] Registrado: {clip_rel} -> {uf_rel}")
+
 
 if __name__ == "__main__":
     main()

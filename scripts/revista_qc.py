@@ -1,89 +1,109 @@
-# scripts/revista_qc.py
-# Ejecuta la checklist visual de 8 puntos para un clip LTX-2 tras la generación.
-# Uso: python .\scripts\revista_qc.py --clip assets\videos\clip_01.mp4 --ficha assets\fichas\ficha_01_rajar.png
-# - CWD debe ser la raíz del proyecto.
-# - Inspired por review.md de Higgsfield-fight-choreographer, adaptado para video-novela.
+# ==============================================================
+#  revista_qc.py - Checklist visual de 8 puntos para un clip
+#  LTX-2 tras la generacion (inspirada en review.md del repo
+#  anime-con-ia, adaptada a video-novela).
+#
+#  Uso (CWD = raiz del proyecto):
+#    py scripts/revista_qc.py --clip assets/clips/clip_01_e1_salida.mp4 ^
+#       [--ficha assets/fichas/ficha_01.png]
+#
+#  Genera: grid QC de 5 frames + checklist ASCII en consola y en
+#  un .txt junto al clip. La revision visual final la hace el
+#  director o el agente Artista (LM Studio, con vision).
+# ==============================================================
 
-import argparse, subprocess, json
-from pathlib import Path
+import argparse
+import os
+import sys
 
-RAIZ = Path(".").resolve()
+import imageio
+from PIL import Image
+
 
 def main():
-    p = argparse.ArgumentParser(description="Checklist visual QC para clip LTX-2")
-    p.add_argument("--clip", required=True, help="Clip .mp4 generado")
-    p.add_argument("--ficha", required=True, help="Ficha de referencia del personaje .png")
-    args = p.parse_args()
+    parser = argparse.ArgumentParser(description="Checklist visual QC para clip LTX-2")
+    parser.add_argument("--clip", required=True, help="Clip .mp4 generado (relativo a la raiz)")
+    parser.add_argument("--ficha", default="", help="Ficha de referencia del personaje .png (opcional)")
+    args = parser.parse_args()
 
-    clip = RAIZ / args.clip
-    ficha = RAIZ / args.ficha
+    clip = args.clip
+    if not os.path.exists(clip):
+        print(f"[ERROR] No existe el clip: {clip}")
+        sys.exit(1)
 
-    # 1. Contar frames y duración
-    probe = subprocess.run(
-        ["ffprobe", "-v", "quiet", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_frames", "-of", "default", str(clip)],
-        capture_output=True, text=True
-    )
-    n_frames = int(probe.stdout.split()[0]) if probe.stdout.strip() else 0
-    # Durada aproximada: LTX-2 suele ~30 fps
-    dur = n_frames / 30 if n_frames else 0
+    # 1. Contar frames y duracion con imageio (ffmpeg empaquetado)
+    reader = imageio.get_reader(clip)
+    meta = reader.get_meta_data()
+    fps = meta.get("fps", 25) or 25
+    n_frames = 0
+    samples = []  # 5 frames representativos
+    frames_tot = []
+    for frame in reader:
+        frames_tot.append(frame)
+        n_frames += 1
+    reader.close()
 
+    dur = n_frames / fps if fps else 0
+
+    # 5 samples equiespaciados para el grid QC
+    idx = [int(n_frames * k / 5) for k in range(5)] if n_frames else []
+    for i in idx:
+        if 0 <= i < len(frames_tot):
+            img = Image.fromarray(frames_tot[i])
+            alto = 68
+            ratio = alto / img.height
+            ancho = max(1, int(img.width * ratio))
+            samples.append((i / fps, img.resize((ancho, alto), Image.LANCZOS)))
+
+    # Guardar grid QC junto al clip
+    qc_grid = os.path.join(os.path.dirname(clip), os.path.basename(clip).rsplit(".", 1)[0] + "_qc_grid.png")
+    if samples:
+        total_w = sum(s.width for _, s in samples) + 10 * (len(samples) + 1)
+        canvas = Image.new("RGB", (total_w, 68 + 22), (20, 20, 30))
+        x = 10
+        for ts, img in samples:
+            canvas.paste(img, (x, 10))
+            x += img.width + 10
+        canvas.save(qc_grid)
+
+    # 2. Checklist de 8 puntos (texto ASCII, sin emojis)
     lines = []
-    lines.append(f"📽️ QC REVISA: {clip.name}")
-    lines.append(f"Duración aproximada: {dur:.1f} s · {n_frames} frames")
+    lines.append(f"QC REVISTA: {os.path.basename(clip)}")
+    lines.append(f"Duracion aproximada: {dur:.1f} s - {n_frames} frames @ {fps:.0f} fps")
     lines.append("")
-
-    # 2. Generar hoja de contacto rápida (usando el script anterior o un extractor simple)
-    # Extraer 1 frame cada 0.5 s para la revisión visual
-    qc_img = clip.with_name(clip.stem + "_qc_grid.png")
-    # Quédate quieto: usamos ffmpeg para extraer 5 frames representativos
-    cmd_ss = [
-        "ffmpeg", "-v", "quiet", "-ss", "0", "-i", str(clip),
-        "-vf", "fps=0.2,scale=320:-1", "-frames:v", "5", "-f", "image2pipe", "-vcodec", "png", "-"
-    ]
-    try:
-        proc = subprocess.run(cmd_ss, capture_output=True, text=True, timeout=60)
-        # No guardamos aquí, solo comprobamos que no falla
-    except Exception as e:
-        lines.append(f"⚠ No se pudieron extraer frames QC: {e}")
-
-    # 3. Checklist visual (8 puntos, inspirados en review.md)
     checks = [
-        ("1. Orden de acciones", "¿La secuencia de movimientos sigue el orden esperado (no merged hits)?"),
-        ("2. Contactos legibles", "¿Cada golpe/plano clave se lee claramente (no blur, no oculto por cámara)?"),
-        ("3. Personajes activos", "¿Ningún personaje está parado quieto esperando un golpe?"),
-        ("4. Contacto no escondido", "¿Ningún contacto clave queda oculto accidentalmente por un corte o movimiento de cámara?"),
-        ("5. Guardia inicial", "¿El primer frame muestra postura de guardia/preparación?"),
-        ("6. Reacciones al vector", "¿Las reacciones siguen la dirección del golpe (cabeza que vuelve, cuerpo que va al muro)?"),
-        ("7. Cortes en los golpes", "¿Los cortes aterrizan sobre los golpes (no cuts sueltos en medio de la acción)?"),
-        ("8. Consistencia de personas", "¿Caras y cuerpos son los mismos de frame a frame (no deriva de personaje)?"),
+        ("1. Orden de acciones", "¿La secuencia de movimientos sigue el orden del guion (sin golpes fundidos)?"),
+        ("2. Contactos legibles", "¿Cada golpe/parada clave se lee claramente (sin blur, sin estar oculto)?"),
+        ("3. Personajes activos", "¿Ningun personaje queda quieto esperando una accion?"),
+        ("4. Contacto no escondido", "¿Ningun contacto clave queda escondido por un corte o movimiento de camara?"),
+        ("5. Guardia inicial", "¿El primer frame muestra postura de preparacion/guardia?"),
+        ("6. Reacciones al vector", "¿Las reacciones siguen la direccion de la accion (cabezas que vuelven, cuerpos que se alejan)?"),
+        ("7. Cortes en los golpes", "¿Los cortes aterrizan sobre los golpes (sin cortes sueltos en medio de la accion)?"),
+        ("8. Consistencia de personas", "¿Caras y cuerpos son los mismos de frame a frame (sin deriva de personaje)?"),
     ]
-
-    for i, (titulo, pregunta) in enumerate(checks, 1):
-        lines.append(f"✅ {i}. {titulo}: {pregunta}")
-
-    # 4. Verificar consistencia de la ficha si existe
-    if ficha.exists():
-        lines.append("")
-        lines.append(f"📎 Ficha de referencia: {ficha.name}")
-        lines.append("   - Comparar contra la ficha v2 canónica (no drift de identidad)")
-        lines.append("   - Si la ficha es la v1 turnaround, anotar si coincide con la identidad esperada")
-    else:
-        lines.append("")
-        lines.append(f"⚠️ Ficha no encontrada: {args.ficha}")
-
-    # 5. Veredicto rápido
+    for titulo, pregunta in checks:
+        lines.append(f"[ ] {titulo}: {pregunta}")
     lines.append("")
-    lines.append("--- VEREDICTO RÁPIDO ---")
-    lines.append("¿Pasa (✓), arreglar una sola cosa (↻) o rehacer (✗)? Escribe 'pass', 'retry' o 'redo'.")
+    if args.ficha:
+        if os.path.exists(args.ficha):
+            lines.append(f"Ficha de referencia: {args.ficha}")
+            lines.append("  - Comparar contra la ficha canonica v2 (sin drift de identidad)")
+        else:
+            lines.append(f"[AVISO] Ficha no encontrada: {args.ficha}")
+    else:
+        lines.append("(Sin ficha de referencia: comparar manualmente con assets/fichas/)")
+    lines.append("")
+    lines.append("VEREDICTO RAPIDO: pasar / arreglar una sola cosa / rehacer")
+    lines.append(f"Grid QC generado: {qc_grid}")
 
-    # Mostrar en consola (o podríamos escribir a un .txt)
     txt = "\n".join(lines)
     print(txt)
 
-    # Opcional: guardar en un txt junto al clip
-    #out_txt = clip.with_name(clip.stem + "_qc.txt")
-    #out_txt.write_text(txt, encoding="utf-8")
-    #lines.append(f"\n🗒️ Registro guardado en {out_txt.name}")
+    out_txt = os.path.join(os.path.dirname(clip), os.path.basename(clip).rsplit(".", 1)[0] + "_qc.txt")
+    with open(out_txt, "w", encoding="utf-8") as f:
+        f.write(txt + "\n")
+    print(f"[OK] Checklist guardado en {out_txt}")
+
 
 if __name__ == "__main__":
     main()
