@@ -7,3 +7,6 @@ __pycache__/
 
 # Logs del maratón nocturno
 logs/
+
+# Vídeos montados (resultados de generación, no se versionan)
+montages/
